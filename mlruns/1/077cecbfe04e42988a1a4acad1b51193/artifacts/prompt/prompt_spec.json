@@ -1,0 +1,9 @@
+{
+  "name": "flow_summarizer_prompt",
+  "version": "2",
+  "registry_uri": "prompts:/flow_summarizer_prompt/2",
+  "template": "You are a concise assistant.\n\nSummarize the following text. Return JSON with keys:\n- summary: string (the final summary)\n- bullets: array of short bullet points (strings)\n\nText:\n{{text}}\n",
+  "extra": {
+    "model": "llama-3.3-70b-versatile"
+  }
+}

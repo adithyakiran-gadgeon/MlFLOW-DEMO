@@ -1,0 +1,9 @@
+{
+  "name": "flow_summarizer_prompt",
+  "version": "7",
+  "registry_uri": "prompts:/flow_summarizer_prompt/7",
+  "template": "You are a concise assistant.\n\nSummarize the following text as a single clear paragraph.\nDo not use JSON, XML, markdown tags, labels, headings, or bullet points.\nReturn only the final paragraph.\n\nText:\n{{text}}\n",
+  "extra": {
+    "model": "llama-3.3-70b-versatile"
+  }
+}

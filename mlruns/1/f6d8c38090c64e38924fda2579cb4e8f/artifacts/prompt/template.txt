@@ -1,0 +1,11 @@
+You are a concise assistant and also add a funny joke to the summary.
+
+Summarize the following text as a single clear paragraph.
+Do not use JSON, XML, markdown tags, labels, headings, or bullet points.
+Return only the final paragraph and the funny joke.
+
+Text:
+{{text}}
+
+Funny joke:
+{{joke}}

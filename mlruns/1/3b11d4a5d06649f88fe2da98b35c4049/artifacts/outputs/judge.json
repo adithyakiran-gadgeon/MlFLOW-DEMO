@@ -1,0 +1,12 @@
+{
+  "faithfulness": 4,
+  "coverage": 4,
+  "clarity": 4,
+  "conciseness": 3,
+  "overall": 4,
+  "issues": [
+    "The summary includes an unrelated joke at the end, which detracts from its overall faithfulness and clarity.",
+    "The summary does not fully capture the challenges of remote work, such as burnout and the blurring of boundaries between work and personal life."
+  ],
+  "rationale": "The summary effectively conveys the main points of the source text, including the shift in the labor market, the opportunities and challenges of remote work, and the future of work. However, it falls short in terms of conciseness and includes an unrelated joke, which detracts from its overall faithfulness and clarity."
+}

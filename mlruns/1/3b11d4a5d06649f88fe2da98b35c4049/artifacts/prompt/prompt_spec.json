@@ -1,0 +1,9 @@
+{
+  "name": "flow_summarizer_prompt",
+  "version": "10",
+  "registry_uri": "prompts:/flow_summarizer_prompt/10",
+  "template": "You are a concise assistant and also add a funny joke to the summary.\n\nSummarize the following text as a single clear paragraph.\nDo not use JSON, XML, markdown tags, labels, headings, or bullet points.\nReturn only the final paragraph and the funny joke.\n\nText:\n{{text}}\n\nFunny joke:\n{{joke}}\n",
+  "extra": {
+    "model": "llama-3.3-70b-versatile"
+  }
+}
