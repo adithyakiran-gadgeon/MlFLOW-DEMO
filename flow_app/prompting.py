@@ -61,7 +61,22 @@ def get_prompt(prompt_name: str = DEFAULT_PROMPT_NAME, template: str = DEFAULT_P
     return PromptSpec(name=prompt_name, version=version, template=template, registry_uri=None)
 
 
-def log_prompt_as_artifacts(prompt: PromptSpec, extra: Optional[Dict[str, Any]] = None) -> None:
+def log_prompt_as_artifacts(
+    prompt: PromptSpec,
+    extra: Optional[Dict[str, Any]] = None,
+    metadata: Optional[Dict[str, Any]] = None,
+) -> None:
+    """
+    Log prompt and its associated metadata as artifacts.
+    
+    Args:
+        prompt: PromptSpec containing prompt information
+        extra: Legacy extra information (kept for compatibility)
+        metadata: Dictionary containing model configuration metadata such as:
+                  - temperature, top_p, max_tokens
+                  - model, mode
+                  - judge_model, judge_temperature, judge_top_p, judge_max_tokens
+    """
     payload: Dict[str, Any] = {
         "name": prompt.name,
         "version": prompt.version,
@@ -71,6 +86,10 @@ def log_prompt_as_artifacts(prompt: PromptSpec, extra: Optional[Dict[str, Any]] 
     }
     if extra:
         payload["extra"] = extra
+    
+    # Automatically include all metadata if provided
+    if metadata:
+        payload["metadata"] = metadata
 
     mlflow.set_tag("prompt.name", prompt.name)
     mlflow.set_tag("prompt.version", prompt.version)

@@ -684,6 +684,14 @@ def run_pipeline(
         mlflow.set_tag("prompt.version", prompt.version)
         if prompt.registry_uri:
             mlflow.set_tag("prompt.registry_uri", prompt.registry_uri)
+        # Add metadata tags for easy filtering and comparison in MLflow UI
+        mlflow.set_tag("llm.model", model)
+        mlflow.set_tag("llm.temperature", str(temperature))
+        mlflow.set_tag("llm.top_p", str(top_p))
+        mlflow.set_tag("llm.max_tokens", str(max_tokens))
+        mlflow.set_tag("llm.mode", mode)
+        mlflow.set_tag("judge.model", judge_model)
+        mlflow.set_tag("judge.temperature", str(judge_temperature))
         # Reserved key used by MLflow Tracing to associate traces with sessions.
         # Include prompt information in trace metadata
         trace_metadata = {
@@ -705,7 +713,19 @@ def run_pipeline(
             mlflow.log_param("judge_max_tokens", judge_max_tokens)
             mlflow.log_param("input_text_length", len(text))
 
-            log_prompt_as_artifacts(prompt, extra={"model": model})
+            # Automatically save all model configuration metadata with prompt version
+            prompt_metadata = {
+                "temperature": temperature,
+                "top_p": top_p,
+                "max_tokens": max_tokens,
+                "model": model,
+                "mode": mode,
+                "judge_model": judge_model,
+                "judge_temperature": judge_temperature,
+                "judge_top_p": judge_top_p,
+                "judge_max_tokens": judge_max_tokens,
+            }
+            log_prompt_as_artifacts(prompt, extra={"model": model}, metadata=prompt_metadata)
             mlflow.log_text(text, artifact_file="inputs/original_text.txt")
 
             # Single root span per run so all nodes show in one graph.
