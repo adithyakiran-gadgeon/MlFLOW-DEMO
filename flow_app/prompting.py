@@ -16,17 +16,15 @@ class PromptSpec:
 
 
 DEFAULT_PROMPT_NAME = "flow_summarizer_prompt"
-DEFAULT_PROMPT_TEMPLATE = """You are a concise assistant and also add a funny joke to the summary.
+DEFAULT_PROMPT_TEMPLATE = """You are a  summarizing tool.
 
-Summarize the following text as a single clear paragraph.
-Do not use JSON, XML, markdown tags, labels, headings, or bullet points.
-Return only the final paragraph and the funny joke.
+Summarize the following text as a single paragraph , you can use bullet points if needed, but make sure to keep it concise and informative.
+Do not use JSON, XML, markdown tags, labels, headings.
+Return only the final paragraph .
 
 Text:
 {{text}}
 
-Funny joke:
-{{joke}}
 """
 
 
@@ -69,6 +67,7 @@ def log_prompt_as_artifacts(prompt: PromptSpec, extra: Optional[Dict[str, Any]] 
         "version": prompt.version,
         "registry_uri": prompt.registry_uri,
         "template": prompt.template,
+        "template_length": len(prompt.template),
     }
     if extra:
         payload["extra"] = extra
@@ -80,4 +79,40 @@ def log_prompt_as_artifacts(prompt: PromptSpec, extra: Optional[Dict[str, Any]] 
 
     mlflow.log_text(prompt.template, artifact_file="prompt/template.txt")
     mlflow.log_text(json.dumps(payload, indent=2), artifact_file="prompt/prompt_spec.json")
+
+
+def set_prompt_in_span(span: Any, prompt: PromptSpec) -> None:
+    """
+    Set prompt information as attributes on a span for trace visibility.
+    
+    Args:
+        span: MLflow span object
+        prompt: PromptSpec containing prompt information
+    """
+    span.set_attribute("prompt.name", prompt.name)
+    span.set_attribute("prompt.version", prompt.version)
+    span.set_attribute("prompt.template_hash", str(abs(hash(prompt.template)) % 10_000_000))
+    span.set_attribute("prompt.template_length", len(prompt.template))
+    if prompt.registry_uri:
+        span.set_attribute("prompt.registry_uri", prompt.registry_uri)
+
+
+def get_prompt_info_dict(prompt: PromptSpec) -> Dict[str, Any]:
+    """
+    Get complete prompt information as a dictionary for logging.
+    
+    Args:
+        prompt: PromptSpec containing prompt information
+        
+    Returns:
+        Dictionary with all prompt metadata
+    """
+    return {
+        "name": prompt.name,
+        "version": prompt.version,
+        "registry_uri": prompt.registry_uri or "none",
+        "template_length": len(prompt.template),
+        "template_hash": str(abs(hash(prompt.template)) % 10_000_000),
+    }
+
 

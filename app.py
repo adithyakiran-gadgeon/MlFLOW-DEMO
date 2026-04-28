@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 
 from flow_app.mlflow_setup import start_flow_session
 from flow_app.pipeline import run_pipeline
+from flow_app.comparison import print_comparison_guide
 
 
 load_dotenv()
@@ -33,6 +34,22 @@ with st.sidebar:
     st.subheader("Judge settings")
     judge_model = st.text_input("judge_model", value="llama-3.1-8b-instant")
     judge_temperature = st.slider("judge_temperature", min_value=0.0, max_value=1.0, value=0.0, step=0.05)
+    st.divider()
+    st.subheader("📊 Comparison Guide")
+    if st.button("Show MLflow Comparison Guide"):
+        print_comparison_guide()
+        st.success("Guide printed to console! Open MLflow UI to compare runs.")
+    st.info(
+        "💡 **Compare runs in MLflow UI:**\n\n"
+        "1. Go to http://localhost:5000\n"
+        "2. Select 2-3 runs by clicking checkboxes\n"
+        "3. Click 'Compare' button\n\n"
+        "**Compare by:**\n"
+        "• Prompt version (tags.prompt.version)\n"
+        "• Model (params.model)\n"
+        "• Judge scores (metrics)\n"
+        "• Session ID (tags.session_id)"
+    )
 
 col_in, col_out = st.columns(2, gap="large")
 

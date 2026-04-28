@@ -236,6 +236,10 @@ def node_summarize_llm(
     with mlflow.start_span(name="summarize_llm", span_type=SpanType.CHAT_MODEL) as span:
         span.set_attribute("node.type", "llm")
         span.set_attribute("llm.model", model)
+        span.set_attribute("prompt.name", prompt.name)
+        span.set_attribute("prompt.version", prompt.version)
+        if prompt.registry_uri:
+            span.set_attribute("prompt.registry_uri", prompt.registry_uri)
 
         rendered = _render_prompt(prompt.template, text=structured["original_text"])
         system_prompt = "You are a concise assistant. Return only the final summary paragraph."
@@ -246,7 +250,9 @@ def node_summarize_llm(
                 "top_p": top_p,
                 "max_tokens": max_tokens,
                 "system_prompt": system_prompt,
-                "prompt": rendered,
+                "prompt_name": prompt.name,
+                "prompt_version": prompt.version,
+                "rendered_prompt": rendered,
             }
         )
 
@@ -410,6 +416,7 @@ def run_llm_loop_flow(
     temperature: float,
     top_p: float,
     max_tokens: int,
+    prompt: PromptSpec,
 ) -> Tuple[str, List[NodeResult], Dict[str, Any], Dict[str, Any]]:
     """
     Iterative, single-trace LLM flow.
@@ -426,7 +433,6 @@ def run_llm_loop_flow(
         "summary": None,
     }
 
-    prompt = get_prompt()
     nodes: List[NodeResult] = []
     time_breakdown_ms: Dict[str, int] = {}
     token_usage_total: Dict[str, int] = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
@@ -441,7 +447,11 @@ def run_llm_loop_flow(
     with mlflow.start_span(name="llm_flow", span_type=SpanType.AGENT) as root:
         root.set_attribute("node.type", "agent_loop")
         root.set_attribute("llm.model", model)
-        root.set_inputs({"text": text, "model": model})
+        root.set_attribute("prompt.name", prompt.name)
+        root.set_attribute("prompt.version", prompt.version)
+        if prompt.registry_uri:
+            root.set_attribute("prompt.registry_uri", prompt.registry_uri)
+        root.set_inputs({"text": text, "model": model, "prompt_name": prompt.name, "prompt_version": prompt.version})
 
         max_iters = 8
         last_action = None
@@ -670,8 +680,20 @@ def run_pipeline(
     with mlflow.start_run(run_name="flow-summarize") as run:
         mlflow.set_tag("app", "flow-summarizer")
         mlflow.set_tag("session_id", session_id)
+        mlflow.set_tag("prompt.name", prompt.name)
+        mlflow.set_tag("prompt.version", prompt.version)
+        if prompt.registry_uri:
+            mlflow.set_tag("prompt.registry_uri", prompt.registry_uri)
         # Reserved key used by MLflow Tracing to associate traces with sessions.
-        with mlflow.tracing.context(metadata={"mlflow.trace.session": session_id}):
+        # Include prompt information in trace metadata
+        trace_metadata = {
+            "mlflow.trace.session": session_id,
+            "prompt.name": prompt.name,
+            "prompt.version": prompt.version,
+        }
+        if prompt.registry_uri:
+            trace_metadata["prompt.registry_uri"] = prompt.registry_uri
+        with mlflow.tracing.context(metadata=trace_metadata):
             mlflow.log_param("temperature", temperature)
             mlflow.log_param("top_p", top_p)
             mlflow.log_param("max_tokens", max_tokens)
@@ -681,6 +703,7 @@ def run_pipeline(
             mlflow.log_param("judge_temperature", judge_temperature)
             mlflow.log_param("judge_top_p", judge_top_p)
             mlflow.log_param("judge_max_tokens", judge_max_tokens)
+            mlflow.log_param("input_text_length", len(text))
 
             log_prompt_as_artifacts(prompt, extra={"model": model})
             mlflow.log_text(text, artifact_file="inputs/original_text.txt")
@@ -689,7 +712,16 @@ def run_pipeline(
             with mlflow.start_span("pipeline_root") as root_span:
                 root_span.set_attribute("mode", mode)
                 root_span.set_attribute("llm.model", model)
-                root_span.set_inputs({"text": text})
+                root_span.set_attribute("prompt.name", prompt.name)
+                root_span.set_attribute("prompt.version", prompt.version)
+                root_span.set_attribute("prompt.template_length", len(prompt.template))
+                if prompt.registry_uri:
+                    root_span.set_attribute("prompt.registry_uri", prompt.registry_uri)
+                root_span.set_inputs({
+                    "text": text,
+                    "prompt_name": prompt.name,
+                    "prompt_version": prompt.version,
+                })
                 trace_id = getattr(root_span, "trace_id", None)
 
                 if mode == "llm_loop":
@@ -700,6 +732,7 @@ def run_pipeline(
                         temperature=temperature,
                         top_p=top_p,
                         max_tokens=max_tokens,
+                        prompt=prompt,
                     )
                     nodes_payload = [asdict(n) for n in nodes]
                 else:
@@ -756,6 +789,7 @@ def run_pipeline(
                     meta["judge"] = judged
                     meta["judge_model_id"] = judge_node.outputs.get("model_id", judge_model)
                     meta["judge_system_prompt"] = judge_node.inputs.get("system_prompt", "")
+                    mlflow.set_tag("judge_executed", "true")
 
                     # Also log feedback assessments to the trace (shows up in MLflow UI trace assessments).
                     if trace_id:
@@ -788,7 +822,23 @@ def run_pipeline(
                                     metadata={"judge_model": judge_model},
                                 )
 
-                root_span.set_outputs({"summary": summary})
+                root_span.set_outputs({
+                    "summary": summary,
+                    "prompt_name": prompt.name,
+                    "prompt_version": prompt.version,
+                    "summary_length": len(summary) if isinstance(summary, str) else 0,
+                })
+
+            # Log all meta metrics to MLflow for comparison in the UI
+            mlflow.log_metric("total_time_ms", meta.get("total_time_ms", 0))
+            time_breakdown = meta.get("time_breakdown_ms", {})
+            for node_name, latency_ms in time_breakdown.items():
+                mlflow.log_metric(f"latency_ms.{node_name}", int(latency_ms))
+            
+            # Log token usage if available
+            token_usage = meta.get("token_usage_total", {})
+            for token_type, count in token_usage.items():
+                mlflow.log_metric(f"tokens.{token_type}", int(count))
 
             mlflow.log_text(json.dumps(nodes_payload, indent=2), artifact_file="pipeline/nodes.json")
             mlflow.log_text(json.dumps(structured, indent=2), artifact_file="pipeline/structured.json")

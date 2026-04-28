@@ -52,4 +52,18 @@ The Streamlit app will print a local URL (default: `http://localhost:8501`).
 
 - Data is stored locally under `./mlruns/` (tracking + trace data).
 - If your MLflow build doesn’t support Prompt Registry in OSS mode, the app will still **log prompt templates and versions as artifacts** under the run.
+## Comparing Runs & Prompts
 
+All runs are logged with comprehensive metrics and tags for **native MLflow comparison**:
+
+✅ **Compare different prompts** - Same input, different prompt templates  
+✅ **Compare different models** - Same prompt, different LLMs  
+✅ **Compare hyperparameters** - Temperature, top_p, max_tokens, etc.  
+✅ **Judge score comparison** - Faithfulness, clarity, conciseness scores  
+✅ **Performance metrics** - Latency, token usage, time breakdown  
+
+See [COMPARISON_GUIDE.md](COMPARISON_GUIDE.md) for detailed instructions on:
+- Using MLflow's native comparison UI
+- Setting up comparison experiments
+- Filtering and analyzing runs programmatically
+- Best practices for A/B testing prompts and models
